@@ -1,22 +1,42 @@
 [
   {
     "id": "189949",
-    "name": "3racks uThermal (TvX All-In)"
+    "name": "3racks uThermal",
+    "race": "Terran",
+    "matchup": "TvX",
+    "style": "All-In"
   },
   {
     "id": "196879",
-    "name": "Pig Terran B2GM #1 (TvX Economic)"
+    "name": "Pig Terran B2GM #1",
+    "race": "Terran",
+    "matchup": "TvX",
+    "style": "Economic"
   },
   {
     "id": "179397",
-    "name": "PiG's Beginner Terran 1-1-1 (Silver, 2023) (TvX Timing Attack)"
+    "name": "PiG's Beginner Terran 1-1-1 (Silver, 2023)",
+    "race": "Terran",
+    "matchup": "TvX",
+    "style": "Timing Attack"
+  },
+  {
+    "id": "reaper-expand-into-bio-tank",
+    "name": "Reaper Expand into Bio Tank",
+    "race": "Terran",
+    "matchup": "TvX"
   },
   {
     "id": "000000",
-    "name": "Test"
+    "name": "Test",
+    "race": "Terran",
+    "matchup": "TvX"
   },
   {
     "id": "199469",
-    "name": "TVZ Hellion and Battlecruiser open. CC spending (TvZ Timing Attack)"
+    "name": "TVZ Hellion and Battlecruiser open. CC spending",
+    "race": "Terran",
+    "matchup": "TvZ",
+    "style": "Timing Attack"
   }
 ]

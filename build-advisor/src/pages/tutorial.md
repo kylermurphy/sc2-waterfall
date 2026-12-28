@@ -1,57 +1,37 @@
-# Build JSON Tutorial
+A build order is a JSON file with a name, a race and a list of steps. You can load
+one from your device or a link to try it, or add it to the site for good.
 
-Create custom build orders for **SC2 Waterfall**. This guide walks you through
-creating valid, flexible JSON build files that work with the Build Advisor.
-
----
-
-## 1. Base Structure
-Every build file starts with a name, race, and a list of steps.
+## A whole build
 
 ```json
 {
-  "name": "Terran Macro Opener",
+  "name": "Reaper Expand",
   "race": "Terran",
-  "steps": []
+  "matchup": "TvZ",
+  "style": "Economic",
+  "steps": [
+    { "supply": 14, "time": "0:17", "action": "Supply Depot" },
+    { "supply": 16, "time": "0:42", "action": "Barracks", "note": "Reaper first" },
+    { "supply": 19, "time": "1:27", "action": "Reaper, Orbital Command" }
+  ]
 }
 ```
 
----
+## Fields
 
-## 2. Build Steps
-Steps are executed in order. Each step should include a time, supply, and action.
+- `name` and `race` are required. The race is `Terran`, `Zerg` or `Protoss` and sets the colours.
+- `matchup` and `style` are optional.
+- Each step needs a `supply` number, a `time` as `m:ss` and an `action`.
+- Separate actions that happen together with a comma, and write counts as `x2`.
+- `note` is optional and shows under the action.
 
-```json
-{
-  "time": "0:38",
-  "supply": 16,
-  "action": "Barracks"
-}
+## Add a build to the site
+
+Copy the rows of a build from Spawning Tool into a text file, then run:
+
+```bash
+python scripts/add_build.py --name "Reaper Expand" --matchup TvZ build.txt
 ```
 
-Extra keys are allowed and will be safely ignored.
-
----
-
-## 3. Python Example (Optional Tools)
-You may generate or validate build files using scripts.
-
-```python
-import json
-
-with open("build.json") as f:
-    build = json.load(f)
-
-print(build["name"])
-```
-
----
-
-## 4. Tips
-- Use **mm:ss** for time values
-- Keep steps ordered by time
-- Ensure the JSON is valid before loading
-- You may add extra metadata fields if needed
-`;
-
----
+The script writes the build file and updates the build list. The site publishes
+itself when the change reaches the `main` branch.

@@ -1,6 +1,9 @@
 {
-  "name": "TVZ Hellion and Battlecruiser open. CC spending (TvZ Timing Attack)",
-  "race": "Unknown",
+  "name": "TVZ Hellion and Battlecruiser open. CC spending",
+  "race": "Terran",
+  "matchup": "TvZ",
+  "style": "Timing Attack",
+  "source": "https://lotv.spawningtool.com/build/199469/",
   "steps": [
     {
       "supply": 12,
