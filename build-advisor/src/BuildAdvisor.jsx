@@ -28,6 +28,7 @@ function Actions({ actions }) {
       <span className="action" key={i}>
         {name}
         {count && <b className="count">{count}</b>}
+        {i < actions.length - 1 && ", "}
       </span>
     );
   });
@@ -39,12 +40,12 @@ function Step({ step, seconds, done }) {
       <span className="step-time">{formatTime(step.start)}</span>
       <span className="step-main">
         <Actions actions={step.actions} />
-        {step.note && !done && <span className="note">{step.note}</span>}
       </span>
       <span className="step-side">
         <span className="step-supply" aria-label={`${step.supply} supply`}>{step.supply}</span>
         {!done && <span className="step-in">in {formatTime(step.start - seconds)}</span>}
       </span>
+      {step.note && !done && <span className="note">{step.note}</span>}
     </li>
   );
 }
@@ -152,10 +153,10 @@ export default function BuildAdvisor() {
             </div>
             {step?.note && <p className="note">{step.note}</p>}
             <div className="now-next">
-              <span>{next ? "Next step" : "Last step"}</span>
-              {next && <span>{formatTime(next.start - seconds)}</span>}
+              <span>{next ? "Next" : "Last step"}</span>
+              <div className="bar"><i style={{ transform: `scaleX(${progress})` }} /></div>
+              {next && <span className="countdown">{formatTime(next.start - seconds)}</span>}
             </div>
-            <div className="bar"><i style={{ transform: `scaleX(${progress})` }} /></div>
           </div>
         )}
       </section>
