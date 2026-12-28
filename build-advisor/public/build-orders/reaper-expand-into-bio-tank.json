@@ -1,0 +1,124 @@
+{
+  "name": "Reaper Expand into Bio Tank",
+  "race": "Terran",
+  "matchup": "TvX",
+  "steps": [
+    {
+      "supply": 14,
+      "time": "0:17",
+      "action": "Supply Depot",
+      "note": "Built it at your ramp with you first SCV produced"
+    },
+    {
+      "supply": 16,
+      "time": "0:42",
+      "action": "Barracks",
+      "note": "Build Reaper into Marine then Reactor"
+    },
+    {
+      "supply": 16,
+      "time": "0:43",
+      "action": "Refinery",
+      "note": "Saturate it right away"
+    },
+    {
+      "supply": 19,
+      "time": "1:27",
+      "action": "Reaper, Orbital Command",
+      "note": "Scout opponent, When finish resume SCV production and constantly drop MULEs"
+    },
+    {
+      "supply": 20,
+      "time": "1:39",
+      "action": "Command Center",
+      "note": "Turn it into Orbital Command right away"
+    },
+    {
+      "supply": 20,
+      "time": "1:50",
+      "action": "Supply Depot",
+      "note": "Built it to finish your wall in ramp"
+    },
+    {
+      "supply": 23,
+      "time": "2:10",
+      "action": "Factory",
+      "note": "Start it once you have 100 Vespine Gas"
+    },
+    {
+      "supply": 23,
+      "time": "2:15",
+      "action": "Refinery",
+      "note": "Saturate it right away"
+    },
+    {
+      "supply": 24,
+      "time": "2:23",
+      "action": "Barracks Reactor",
+      "note": "Start Marine production"
+    },
+    {
+      "supply": 25,
+      "time": "2:40",
+      "action": "Barracks",
+      "note": "Build Tech Labs"
+    },
+    {
+      "supply": 26,
+      "time": "2:48",
+      "action": "Factory Tech Lab",
+      "note": "Start Siege Tank production"
+    },
+    {
+      "supply": 26,
+      "time": "2:51",
+      "action": "Orbital Command",
+      "note": "After finish continuously build SCVs and drop MULEs"
+    },
+    {
+      "supply": 35,
+      "time": "3:30",
+      "action": "Supply Depot x2"
+    },
+    {
+      "supply": 37,
+      "time": "3:35",
+      "action": "Barracks Tech Lab x2",
+      "note": "Research Stimpack and Combat Shields"
+    },
+    {
+      "supply": 41,
+      "time": "3:52",
+      "action": "Engineering Bay x2",
+      "note": "Research +1 Weapons and +1 Armor"
+    },
+    {
+      "supply": 43,
+      "time": "4:00",
+      "action": "Stimpack, Combat Shield"
+    },
+    {
+      "supply": 50,
+      "time": "4:27",
+      "action": "Command Center",
+      "note": "After finish continuously build SCVs and drop MULEs, only lift after the first 2 bases are saturared"
+    },
+    {
+      "supply": 52,
+      "time": "4:41",
+      "action": "Terran Infantry Weapons Level 1, Terran Infantry Armor Level 1"
+    },
+    {
+      "supply": 54,
+      "time": "4:48",
+      "action": "Refinery x2",
+      "note": "Saturate them right away"
+    },
+    {
+      "supply": 54,
+      "time": "4:50",
+      "action": "Missile Turret x2",
+      "note": "Build one in each of your mineral lines"
+    }
+  ]
+}

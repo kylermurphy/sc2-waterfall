@@ -1,6 +1,9 @@
 {
-  "name": "Pig Terran B2GM #1 (TvX Economic)",
-  "race": "Unknown",
+  "name": "Pig Terran B2GM #1",
+  "race": "Terran",
+  "matchup": "TvX",
+  "style": "Economic",
+  "source": "https://lotv.spawningtool.com/build/196879/",
   "steps": [
     {
       "supply": 14,

@@ -1,6 +1,9 @@
 {
-  "name": "PiG's Beginner Terran 1-1-1 (Silver, 2023) (TvX Timing Attack)",
-  "race": "Unknown",
+  "name": "PiG's Beginner Terran 1-1-1 (Silver, 2023)",
+  "race": "Terran",
+  "matchup": "TvX",
+  "style": "Timing Attack",
+  "source": "https://lotv.spawningtool.com/build/179397/",
   "steps": [
     {
       "supply": 14,

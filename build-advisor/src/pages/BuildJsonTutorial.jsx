@@ -2,7 +2,7 @@
 // Desktop-friendly tutorial layout with auto-generated sidebar,
 // improved typography, and syntax highlighting
 
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -30,51 +30,29 @@ export function BuildJsonTutorial() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-neutral-950 via-neutral-900 to-black text-neutral-100">
-      <div className="mx-auto max-w-7xl px-6 py-10">
-        {/* Header */}
-        <header className="mb-10 flex items-center justify-between">
-          <div>
-            <h1 className="text-4xl font-extrabold tracking-tight">
-              Build JSON Tutorial
-            </h1>
-            <p className="mt-2 max-w-2xl text-lg opacity-70">
-              Learn how to create and validate build-order JSON files for SC2 Waterfall.
-            </p>
-          </div>
-          <button
-            onClick={() => navigate("/")}
-            className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium hover:bg-blue-500"
-          >
-            ← Back to Advisor
+    <div className="tutorial">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+        <header className="mb-6">
+          <button onClick={() => navigate("/")} className="text-button -ml-2">
+            ← Back to builds
           </button>
+          <h1>Build file format</h1>
         </header>
 
-        {/* Content */}
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[240px_1fr]">
-          {/* Sidebar */}
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[200px_minmax(0,1fr)]">
           <aside className="hidden lg:block">
-            <div className="sticky top-24 rounded-2xl border border-neutral-800 bg-neutral-900 p-5 text-sm">
-              <p className="mb-3 font-semibold uppercase tracking-wide opacity-70">
-                On this page
-              </p>
-              <ul className="space-y-2">
-                {headings.map(h => (
-                  <li key={h.id}>
-                    <a
-                      href={`#${h.id}`}
-                      className="block rounded-md px-2 py-1 opacity-80 hover:bg-neutral-800 hover:opacity-100"
-                    >
-                      {h.text}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul className="sticky top-8">
+              {headings.map(h => (
+                <li key={h.id}>
+                  <a href={`#${h.id}`} className="block py-2 opacity-80 hover:opacity-100">
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </aside>
 
-          {/* Markdown */}
-          <main className="prose prose-invert max-w-none">
+          <main className="min-w-0">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
@@ -110,7 +88,7 @@ export function BuildJsonTutorial() {
                         style={oneDark}
                         language={match[1]}
                         PreTag="div"
-                        className="rounded-xl pt-10"
+                        className="pt-10"
                         {...props}
                       >
                         {codeString}
@@ -128,10 +106,6 @@ export function BuildJsonTutorial() {
             </ReactMarkdown>
           </main>
         </div>
-
-        <footer className="mt-16 text-center text-sm opacity-50">
-          SC2 Waterfall • Build JSON Tutorial
-        </footer>
       </div>
     </div>
   );

@@ -1,6 +1,9 @@
 {
-  "name": "3racks uThermal (TvX All-In)",
-  "race": "Unknown",
+  "name": "3racks uThermal",
+  "race": "Terran",
+  "matchup": "TvX",
+  "style": "All-In",
+  "source": "https://lotv.spawningtool.com/build/189949/",
   "steps": [
     {
       "supply": 12,
@@ -63,14 +66,14 @@
       "action": "Stimpack"
     },
     {
-      "supply": 42,
-      "time": "3:46",
-      "action": "Combat Shield"
-    },
-    {
       "supply": 40,
       "time": "3:33",
       "action": "Supply Depot"
+    },
+    {
+      "supply": 42,
+      "time": "3:46",
+      "action": "Combat Shield"
     },
     {
       "supply": 62,
@@ -91,11 +94,6 @@
       "supply": 74,
       "time": "5:21",
       "action": "Terran Infantry Weapons Level 1"
-    },
-    {
-      "supply": 76,
-      "time": "5:30",
-      "action": "Action"
     },
     {
       "supply": 76,
@@ -121,11 +119,6 @@
       "supply": 130,
       "time": "7:15",
       "action": "Terran Infantry Armor Level 1"
-    },
-    {
-      "supply": 166,
-      "time": "8:00",
-      "action": "Action"
     }
   ]
 }

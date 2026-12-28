@@ -1,381 +1,205 @@
-/**
- * PHASE 2 – LOCAL JSON BUILD LOADING (GITHUB PAGES FRIENDLY)
- * - Mobile-friendly
- * - Loads builds from /build-orders/*.json
- * - Dropdown + optional JSON URL input
- * - Fully static; no web scraping
- * - Can deploy locally and on GitHub Pages
- *
- * Deployment instructions:
- * 1. In `build-advisor/`, run `npm install`.
- * 2. Use `npm run dev -- --host` to preview locally.
- * 3. Once ready, run `npm run build` to generate static files in `build-advisor/dist`.
- * 4. Deploy to GitHub Pages using `gh-pages` branch:
- *    - `npm install --save-dev gh-pages`
- *    - Add scripts `predeploy` and `deploy` in package.json pointing to `build-advisor/dist`
- *    - Run `npm run deploy`
- * 5. The public/build-orders JSON folder is served statically; use the Python ingestion script to update before deploying.
- */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import BuildPicker from "./BuildPicker";
+import { fetchIndex, fetchSavedBuild, formatTime, toTimeline, validateBuild } from "./builds";
+import { canKeepAwake, useGameClock, useKeepAwake } from "./hooks";
 
-import React, { useEffect, useMemo, useState, useRef } from "react";
-import { Link } from 'react-router-dom';
+const LAST_BUILD = "build-advisor:last"; // { id } for a build on the site, { build } for a loaded file
 
-const DEFAULT_BUILD = {
-  name: "Sample Terran Macro Opener",
-  race: "Terran",
-  steps: [
-    { supply: 14, time: "0:02", action: "Supply Depot" },
-    { supply: 16, time: "0:06", action: "Barracks" },
-    { supply: 19, time: "0:08", action: "Refinery" },
-    { supply: 19, time: "0:12", action: "Orbital Command" },
-    { supply: 20, time: "0:015", action: "Command Center (Expand)" }
-  ]
-};
-
-function parseTimeSafe(t) {
-  if (!t || !t.includes(":")) return 0;
-  const [m, s] = t.split(":").map(n => Number(n) || 0);
-  return m * 60 + s;
-}
-
-function formatTime(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-// NEW: Validate build JSON (tolerant – allows extra keys)
-function validateBuild(json) {
-  if (!json || typeof json !== "object") return false;
-  if (typeof json.name !== "string") return false;
-  if (typeof json.race !== "string") return false;
-  if (!Array.isArray(json.steps)) return false;
-
-  for (const step of json.steps) {
-    if (!step || typeof step !== "object") return false;
-    if (typeof step.time !== "string") return false;
-    if (typeof step.supply !== "number") return false;
-    if (typeof step.action !== "string") return false;
+function readLastBuild() {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_BUILD)) || {};
+  } catch {
+    return {};
   }
+}
 
-  return true;
+function rememberBuild(value) {
+  try {
+    localStorage.setItem(LAST_BUILD, JSON.stringify(value));
+  } catch {
+    // Storage can be full or blocked; the build still loads.
+  }
+}
+
+function Actions({ actions }) {
+  return actions.map((action, i) => {
+    const [, name, count] = action.match(/^(.*?)(?:\s+(x\d+))?$/);
+    return (
+      <span className="action" key={i}>
+        {name}
+        {count && <b className="count">{count}</b>}
+      </span>
+    );
+  });
+}
+
+function Step({ step, seconds, done }) {
+  return (
+    <li className={done ? "step done" : "step"}>
+      <span className="step-time">{formatTime(step.start)}</span>
+      <span className="step-main">
+        <Actions actions={step.actions} />
+        {step.note && !done && <span className="note">{step.note}</span>}
+      </span>
+      <span className="step-side">
+        <span className="step-supply" aria-label={`${step.supply} supply`}>{step.supply}</span>
+        {!done && <span className="step-in">in {formatTime(step.start - seconds)}</span>}
+      </span>
+    </li>
+  );
 }
 
 export default function BuildAdvisor() {
-  const [seconds, setSeconds] = useState(0);
-  const [running, setRunning] = useState(false);
-  const [linkInput, setLinkInput] = useState("");
-  const [loadingLink, setLoadingLink] = useState(false);
-  const [availableBuilds, setAvailableBuilds] = useState([]);
-  const [selectedBuild, setSelectedBuild] = useState("");
-  const [build, setBuild] = useState(() => {
-    const saved = localStorage.getItem("build-advisor:build");
-    return saved ? JSON.parse(saved) : DEFAULT_BUILD;
-  });
-
+  const [builds, setBuilds] = useState([]);
+  const [build, setBuild] = useState(null);
+  const [buildId, setBuildId] = useState(null);
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState("");
   const [muted, setMuted] = useState(false);
-  const [errorMessage, setErrorMessage] = useState(""); // NEW: user-visible error text
-  const [successMessage, setSuccessMessage] = useState(""); // NEW: success text(""); // NEW: user-visible error text
-  const fileInputRef = useRef(null); // NEW: local file loader(""); // NEW: success text(""); // NEW: user-visible error text
-  const dropRef = useRef(null);
-  const [isDragging, setIsDragging] = useState(false); // NEW: drag-over visual state
-
-  // NEW: Screen wake lock state (mobile keep-screen-on)
-  const [wakeLock, setWakeLock] = useState(null);
+  const [keepAwake, setKeepAwake] = useState(true);
   const audioRef = useRef(null);
+  const queueRef = useRef(null);
 
-  // NEW: Request or release screen wake lock
-  async function toggleWakeLock() {
+  const { seconds, running, start, pause, reset } = useGameClock();
+  useKeepAwake(keepAwake && running);
+
+  const showBuild = useCallback((next, id = null) => {
+    setBuild(next);
+    setBuildId(id);
+    setError("");
+    setPicking(false);
+    reset();
+    rememberBuild(id ? { id } : { build: next });
+  }, [reset]);
+
+  const pickBuild = useCallback(async id => {
     try {
-      if (wakeLock) {
-        await wakeLock.release();
-        setWakeLock(null);
-      } else if ('wakeLock' in navigator) {
-        const lock = await navigator.wakeLock.request('screen');
-        setWakeLock(lock);
-        lock.addEventListener('release', () => setWakeLock(null));
-      } else {
-        alert('Screen wake lock is not supported on this device/browser.');
-      }
+      showBuild(await fetchSavedBuild(id), id);
     } catch (err) {
-      console.error('Wake lock error:', err);
+      setError(err.message);
+      setPicking(true);
     }
-  }
+  }, [showBuild]);
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}build-orders/index.json`)
-      .then(r => r.json())
-      .then(setAvailableBuilds)
-      .catch(() => setAvailableBuilds([]));
+    fetchIndex().then(setBuilds).catch(() => setError("Couldn't load the build list"));
 
-    const params = new URLSearchParams(window.location.search);
-    const buildId = params.get("build");
-    if (buildId) loadLocalBuild(buildId);
-  }, []);
+    const linked = new URLSearchParams(window.location.search).get("build");
+    const last = readLastBuild();
+    if (linked || last.id) pickBuild(linked || last.id);
+    else if (validateBuild(last.build)) showBuild(last.build);
+    else setPicking(true);
+  }, [pickBuild, showBuild]);
 
+  const timeline = useMemo(() => (build ? toTimeline(build) : []), [build]);
+  const current = timeline.findLastIndex(step => step.start <= seconds);
+  const step = timeline[current];
+  const next = timeline[current + 1];
+
+  // Chime as each step comes up, and keep it at the top of the list.
+  const previous = useRef(current);
   useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setSeconds(s => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [running]);
-
-  const enrichedSteps = useMemo(() => {
-    return build.steps.map((step, i) => {
-      const start = parseTimeSafe(step.time);
-      const end = i < build.steps.length - 1
-        ? parseTimeSafe(build.steps[i + 1].time)
-        : Infinity;
-      return { ...step, start, end };
-    });
-  }, [build]);
-
-  const visibleSteps = useMemo(() => {
-    const done = enrichedSteps.filter(s => seconds >= s.end);
-    const lastDone = done.slice(-2);
-    const remaining = enrichedSteps.filter(s => seconds < s.end);
-
-    // Audio notification on new completed step
-    if (done.length > 0 && !muted) {
-      const lastStep = done[done.length - 1];
-      if (audioRef.current && seconds === lastStep.end) {
-        audioRef.current.play().catch(() => {});
-      }
+    if (running && !muted && current > previous.current) {
+      audioRef.current.currentTime = 0;
+      audioRef.current.play().catch(() => {});
     }
+    previous.current = current;
+    queueRef.current?.scrollTo({ top: 0 });
+  }, [current, running, muted]);
 
-    return [...lastDone, ...remaining];
-  }, [enrichedSteps, seconds, muted]);
-
-  async function loadLocalBuild(buildId) {
-    try {
-      setLoadingLink(true);
-      setErrorMessage("");
-      setSuccessMessage("");
-      const res = await fetch(`${import.meta.env.BASE_URL}build-orders/${buildId}.json`);
-      if (!res.ok) throw new Error("Build not found");
-      const json = await res.json();
-      if (!validateBuild(json)) throw new Error("Invalid build format");
-      setBuild(json);
-      setSeconds(0);
-      setSuccessMessage("Build Loaded");
-      setRunning(false);
-      setSelectedBuild(buildId);
-    } catch (err) {
-      setErrorMessage(err.message || "Build not available locally.");
-    } finally {
-      setLoadingLink(false);
-    }
+  function handleStart() {
+    // Phones only allow sound that was first played from a tap.
+    const audio = audioRef.current;
+    audio.muted = true;
+    audio.play()
+      .then(() => {
+        audio.pause();
+        audio.currentTime = 0;
+      })
+      .catch(() => {})
+      .finally(() => { audio.muted = false; });
+    start();
   }
 
-// NEW: Load build from local file (shared by file input + drag/drop)
-  async function loadFromFile(file) {
-    try {
-      setErrorMessage("");
-      setSuccessMessage("");
-
-      if (!file) throw new Error("No file provided");
-
-      // Some browsers do not set file.type reliably, so only check extension
-      if (!file.name.toLowerCase().endsWith(".json")) {
-        throw new Error("Please drop a valid .json file");
-      }
-
-      const text = await file.text();
-      const json = JSON.parse(text);
-
-      if (!validateBuild(json)) throw new Error("Invalid build JSON schema");
-
-      setBuild(json);
-      setSuccessMessage("Build Loaded");
-      setSeconds(0);
-      setRunning(false);
-    } catch (err) {
-      setErrorMessage(err.message || "Invalid JSON file");
-    }
-  }
-
-  async function loadFromLink(url) {
-    try {
-      setLoadingLink(true);
-      setErrorMessage("");
-      setSuccessMessage("");
-      // NEW: Normalize GitHub blob URLs to raw.githubusercontent.com
-      let fetchUrl = url;
-      if (url.includes("github.com") && url.includes("/blob/")) {
-        fetchUrl = url
-          .replace("https://github.com/", "https://raw.githubusercontent.com/")
-          .replace("/blob/", "/");
-      }
-
-      const res = await fetch(fetchUrl);
-      if (!res.ok) throw new Error("Fetch failed");
-
-      const json = await res.json();
-      if (!validateBuild(json)) throw new Error("Invalid build format");
-
-      setBuild(json);
-      setSeconds(0);
-      setSuccessMessage("Build Loaded");
-      setRunning(false);
-      setLinkInput("");
-    }  catch (err) {
-      console.error(err);
-      setErrorMessage(err.message || "Unable to load build JSON from link.");
-    } finally {
-      setLoadingLink(false);
-    }
-  }
+  const from = step ? step.start : 0;
+  const progress = next ? (seconds - from) / (next.start - from) : 1;
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 p-6">
-      <header className="mb-6">
-        
-        <h1 className="text-2xl font-bold">Build Advisor</h1>
-        <p className="opacity-70">{build.name} • {build.race}</p>
-      </header>
+    <div className="app" data-race={build?.race}>
+      <button className="build-title" onClick={() => setPicking(true)}>
+        {build?.matchup && <span className="matchup">{build.matchup}</span>}
+        <span className="build-name">{build ? build.name : "Choose a build"}</span>
+        <span className="change">Change</span>
+      </button>
 
-      <Link to="/tutorial" className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700">
-        Build JSON Tutorial
-      </Link>
-
-      <div className="flex flex-wrap gap-2 mb-4 items-center">
-        <button onClick={() => setRunning(true)} className="px-4 py-2 rounded-xl bg-green-600">Start</button>
-        <button onClick={() => setRunning(false)} className="px-4 py-2 rounded-xl bg-yellow-600">Pause</button>
-        <button onClick={() => { setRunning(false); setSeconds(0); }} className="px-4 py-2 rounded-xl bg-red-600">Reset</button>
-        <button onClick={() => setMuted(m => !m)} className={`ml-4 p-2 rounded-full transition ${muted ? 'bg-red-600' : 'bg-green-600'}`}>
-          {muted ? '🔇' : '🔊'}
-        </button>
-      </div>
-
-      <div className="mb-6">
-        <label className="block text-sm opacity-80 mb-1">Select build</label>
-        <select
-          value={selectedBuild}
-          onChange={e => loadLocalBuild(e.target.value)}
-          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-700"
-        >
-          <option value="">-- Choose a build --</option>
-          {availableBuilds.map(b => (
-            <option key={b.id} value={b.id}>{b.name}</option>
+      <section className="hud">
+        <div className="clock" role="timer" aria-label={`Game time ${formatTime(seconds)}`}>
+          {[...formatTime(seconds)].map((c, i) => (
+            <span key={i} className={c === ":" ? "colon" : undefined}>{c}</span>
           ))}
-        </select>
-      </div>
-
-      <div className="mb-6">
-        <label className="block text-sm opacity-80 mb-1">Load build from JSON URL</label>
-        <div className="flex gap-2">
-          <input
-            type="url"
-            inputMode="url"
-            placeholder="https://example.com/build.json"
-            value={linkInput}
-            onChange={e => setLinkInput(e.target.value)}
-            className="flex-1 px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-700 focus:outline-none focus:ring"
-          />
-          <button
-            disabled={!linkInput || loadingLink}
-            onClick={() => loadFromLink(linkInput)}
-            className="px-4 py-2 rounded-xl bg-blue-600 disabled:opacity-50"
-          >
-            {loadingLink ? "Loading…" : "Load"}
-          </button>
-        </div>
-      </div>
-
-      
-
-      {/* NEW: Load build from local JSON file */}
-      <div className="mb-6">
-        <label className="block text-sm opacity-80 mb-1">Load build from local file</label>
-
-        {/* NEW: Drag-and-drop zone */}
-        <div
-          onDragOver={e => {
-            e.preventDefault();        // REQUIRED
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={e => {
-            e.preventDefault();        // REQUIRED
-            setIsDragging(false);
-
-            const file = e.dataTransfer.files?.[0];
-            if (file) {
-              loadFromFile(file);
-            }
-          }}
-          className={`mb-3 flex items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-sm transition-all duration-200 ${
-            isDragging
-              ? "border-blue-400 bg-blue-900/30 scale-[1.02]"
-              : "border-neutral-700 bg-neutral-900 opacity-80"
-          }`}
-        >
-          Drag & drop a build JSON here
         </div>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json"
-          onChange={e => e.target.files && loadFromFile(e.target.files[0])}
-          className="block w-full text-sm text-neutral-300 file:mr-4 file:rounded-xl file:border-0 file:bg-neutral-800 file:px-4 file:py-2 file:text-neutral-200 hover:file:bg-neutral-700"
-        />
-      </div>
-
-      <div className="mb-6">
-        {successMessage && !errorMessage && (
-          <div className="mb-4 rounded-xl border border-green-700 bg-green-900/40 px-4 py-2 text-sm text-green-200">
-            {successMessage} 
-            <p className="opacity-70">{build.name} • {build.race}</p>
-          </div>
-        )}
-        {errorMessage && (
-          <div className="mb-4 rounded-xl border border-red-700 bg-red-900/40 px-4 py-2 text-sm text-red-200">
-            {errorMessage}
-          </div>
-        )}
-      </div>
-
-      <p className="mb-4 text-lg flex items-center gap-2">
-        Game Time: <strong>{formatTime(seconds)}</strong>
-
-        {/* NEW: Keep screen awake button (mobile-friendly) */}
-        <button
-          onClick={toggleWakeLock}
-          className={`ml-2 p-1.5 rounded-full text-sm transition ${wakeLock ? 'bg-blue-600' : 'bg-neutral-700'}`}
-          title={wakeLock ? 'Allow screen to sleep' : 'Keep screen on'}
-        >
-          {wakeLock ? '📱🔆' : '📱'}
-        </button>
-
-        <small>Screen Lock</small>
-      </p>
-
-      
-
-      <div className="grid gap-3">
-        {visibleSteps.map((step, i) => {
-          const active = seconds >= step.start && seconds < step.end;
-          const done = seconds >= step.end;
-
-          return (
-            <div
-              key={i}
-              className={`p-4 rounded-2xl shadow transition border ${
-                active
-                  ? "bg-blue-600 border-blue-400"
-                  : done
-                  ? "bg-neutral-800 opacity-60 border-neutral-700"
-                  : "bg-neutral-900 border-neutral-700"
-              }`}
-            >
-              <div className="text-sm opacity-80">@ {step.time} • {step.supply} supply</div>
-              <div className="text-lg font-semibold">{step.action}</div>
+        {build && (
+          <div className="now frame" key={current}>
+            <div className="now-head">
+              <span>{step ? "Now" : "Get ready"}</span>
+              {step && <span>{step.supply} supply</span>}
             </div>
-          );
-        })}
-      </div>
+            <div className="now-actions">
+              {step
+                ? <Actions actions={step.actions} />
+                : <span className="action">{running ? "First step coming up" : "Press Start with your game"}</span>}
+            </div>
+            {step?.note && <p className="note">{step.note}</p>}
+            <div className="now-next">
+              <span>{next ? "Next step" : "Last step"}</span>
+              {next && <span>{formatTime(next.start - seconds)}</span>}
+            </div>
+            <div className="bar"><i style={{ transform: `scaleX(${progress})` }} /></div>
+          </div>
+        )}
+      </section>
 
-      {/* Audio element for notifications */}
+      <section className="queue" ref={queueRef} aria-label="Upcoming steps">
+        <ol>
+          {timeline.slice(current + 1).map(s => <Step key={s.start} step={s} seconds={seconds} />)}
+        </ol>
+        {current > 0 && (
+          <>
+            <h2>Done</h2>
+            <ol>
+              {timeline.slice(0, current).reverse().map(s => <Step key={s.start} step={s} done />)}
+            </ol>
+          </>
+        )}
+      </section>
+
+      <footer className="console">
+        <button onClick={reset} disabled={!running && seconds === 0}>Reset</button>
+        <button className="primary" disabled={!build} onClick={running ? pause : handleStart}>
+          {running ? "Pause" : seconds > 0 ? "Resume" : "Start"}
+        </button>
+        <button aria-pressed={!muted} onClick={() => setMuted(m => !m)}>
+          Sound <small>{muted ? "Off" : "On"}</small>
+        </button>
+        {canKeepAwake && (
+          <button aria-pressed={keepAwake} onClick={() => setKeepAwake(k => !k)}>
+            Stay lit <small>{keepAwake ? "On" : "Off"}</small>
+          </button>
+        )}
+      </footer>
+
+      {picking && (
+        <BuildPicker
+          builds={builds}
+          selectedId={buildId}
+          error={error}
+          onPick={pickBuild}
+          onLoad={showBuild}
+          onClose={() => setPicking(false)}
+        />
+      )}
+
       <audio ref={audioRef} src={`${import.meta.env.BASE_URL}audio/notification.mp3`} preload="auto" />
     </div>
   );
